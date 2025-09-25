@@ -1,0 +1,445 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>McDonald's Seoul Map</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.css" />
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: 'Arial', sans-serif;
+            background: linear-gradient(135deg, #e7c746 0%, #ed5f5f 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            box-shadow: 0 20px 60px rgba(0,0,0,0.1);
+            overflow: hidden;
+        }
+
+        .header {
+            background: linear-gradient(45deg, #ff6b6b, #fe5757);
+            padding: 30px;
+            text-align: center;
+            color: white;
+        }
+
+        .header h1 {
+            font-size: 2.5rem;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .header p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+        }
+
+        .map-container {
+            position: relative;
+            height: 600px;
+            border-radius: 0 0 20px 20px;
+            overflow: hidden;
+        }
+
+        #map {
+            height: 100%;
+            width: 100%;
+        }
+
+        .stats-bar {
+            background: #2c3e50;
+            color: white;
+            padding: 20px 30px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+        }
+
+        .stat-item {
+            text-align: center;
+            margin: 5px;
+        }
+
+        .stat-number {
+            font-size: 2rem;
+            font-weight: bold;
+            color: #f39c12;
+        }
+
+        .stat-label {
+            font-size: 0.9rem;
+            opacity: 0.8;
+        }
+
+        .custom-popup {
+            font-family: Arial, sans-serif;
+        }
+
+        .popup-title {
+            font-weight: bold;
+            color: #2c3e50;
+            font-size: 1.1rem;
+            margin-bottom: 5px;
+        }
+
+        .popup-address {
+            color: #7f8c8d;
+            font-size: 0.9rem;
+            margin-bottom: 5px;
+        }
+
+        .popup-district {
+            background: #3498db;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8rem;
+            display: inline-block;
+        }
+
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(255,255,255,0.9);
+            padding: 20px;
+            border-radius: 10px;
+            text-align: center;
+            z-index: 1000;
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2rem;
+            }
+            
+            .stats-bar {
+                flex-direction: column;
+                text-align: center;
+            }
+            
+            .stat-item {
+                margin: 10px 0;
+            }
+        }
+
+        .mcdonalds-icon {
+            background: #ffcc00;
+            border: 3px solid #d4002a;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            color: #d4002a;
+            font-size: 16px;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.3);
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🍟 McDonald's Seoul</h1>
+            <p>Interactive Map of McDonald's Locations in Seoul, South Korea</p>
+        </div>
+        
+        <div class="stats-bar">
+            <div class="stat-item">
+                <div class="stat-number" id="total-locations">25</div>
+                <div class="stat-label">Total Locations</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number" id="districts-count">25</div>
+                <div class="stat-label">Districts Covered</div>
+            </div>
+            <div class="stat-item">
+                <div class="stat-number">📍</div>
+                <div class="stat-label">Click markers for details</div>
+            </div>
+        </div>
+        
+        <div class="map-container">
+            <div class="loading" id="loading">
+                <div>Loading McDonald's locations...</div>
+            </div>
+            <div id="map"></div>
+        </div>
+    </div>
+
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+    <script>
+        // McDonald's Seoul locations data - Complete JSON dataset
+        const mcdonaldsData = {
+            "mcdonalds_seoul_locations": {
+                "total_found": 25,
+                "last_updated": "2025-09-25",
+                "note": "Coordenadas aproximadas basadas en direcciones. Para coordenadas exactas se recomienda usar Google Maps API",
+                "locations": [
+                    {
+                        "id": 1,
+                        "name": "Garakdong",
+                        "address": "서울 송파구 가락동 193-7",
+                        "district": "Songpa-gu",
+                        "coordinates": { "lat": 37.4947, "lng": 127.1175 }
+                    },
+                    {
+                        "id": 2,
+                        "name": "Gasandong 1",
+                        "address": "서울 금천구 가산동 50-3",
+                        "district": "Geumcheon-gu",
+                        "coordinates": { "lat": 37.4810, "lng": 126.8841 }
+                    },
+                    {
+                        "id": 3,
+                        "name": "Gasandong 2",
+                        "address": "서울 금천구 가산동 371-6",
+                        "district": "Geumcheon-gu",
+                        "coordinates": { "lat": 37.4765, "lng": 126.8877 }
+                    },
+                    {
+                        "id": 4,
+                        "name": "Gangnam Yeoksam",
+                        "address": "서울 강남구 역삼동 822-2",
+                        "district": "Gangnam-gu",
+                        "coordinates": { "lat": 37.4999, "lng": 127.0374 }
+                    },
+                    {
+                        "id": 5,
+                        "name": "Gangnam Office Station",
+                        "address": "서울 강남구 논현동 242-29",
+                        "district": "Gangnam-gu",
+                        "coordinates": { "lat": 37.5142, "lng": 127.0234 }
+                    },
+                    {
+                        "id": 6,
+                        "name": "Samsung-dong",
+                        "address": "서울 강남구 삼성동 113-7",
+                        "district": "Gangnam-gu",
+                        "coordinates": { "lat": 37.5095, "lng": 127.0595 }
+                    },
+                    {
+                        "id": 7,
+                        "name": "Jongno",
+                        "address": "서울 종로구 공평동 70",
+                        "district": "Jongno-gu",
+                        "coordinates": { "lat": 37.5703, "lng": 126.9822 }
+                    },
+                    {
+                        "id": 8,
+                        "name": "Myeongdong",
+                        "address": "서울 중구 명동 8길",
+                        "district": "Jung-gu",
+                        "coordinates": { "lat": 37.5635, "lng": 126.9835 }
+                    },
+                    {
+                        "id": 9,
+                        "name": "Seoul Station",
+                        "address": "서울역 내",
+                        "district": "Jung-gu",
+                        "coordinates": { "lat": 37.5547, "lng": 126.9707 }
+                    },
+                    {
+                        "id": 10,
+                        "name": "Itaewon",
+                        "address": "서울 용산구 이태원동",
+                        "district": "Yongsan-gu",
+                        "coordinates": { "lat": 37.5349, "lng": 126.9945 }
+                    },
+                    {
+                        "id": 11,
+                        "name": "Gangnam Dosan",
+                        "address": "서울 강남구 도산대로55길 407",
+                        "district": "Gangnam-gu",
+                        "coordinates": { "lat": 37.5237, "lng": 127.0402 }
+                    },
+                    {
+                        "id": 12,
+                        "name": "Nonhyeon",
+                        "address": "서울 강남구 논현로 419",
+                        "district": "Gangnam-gu",
+                        "coordinates": { "lat": 37.5108, "lng": 127.0222 }
+                    },
+                    {
+                        "id": 13,
+                        "name": "Hongdae",
+                        "address": "서울 마포구 홍익로",
+                        "district": "Mapo-gu",
+                        "coordinates": { "lat": 37.5563, "lng": 126.9236 }
+                    },
+                    {
+                        "id": 14,
+                        "name": "Gangbuk",
+                        "address": "서울 강북구",
+                        "district": "Gangbuk-gu",
+                        "coordinates": { "lat": 37.6366, "lng": 127.0254 }
+                    },
+                    {
+                        "id": 15,
+                        "name": "Seocho",
+                        "address": "서울 서초구",
+                        "district": "Seocho-gu",
+                        "coordinates": { "lat": 37.4836, "lng": 127.0327 }
+                    },
+                    {
+                        "id": 16,
+                        "name": "Yeongdeungpo",
+                        "address": "서울 영등포구",
+                        "district": "Yeongdeungpo-gu",
+                        "coordinates": { "lat": 37.5264, "lng": 126.8966 }
+                    },
+                    {
+                        "id": 17,
+                        "name": "Dongdaemun",
+                        "address": "서울 동대문구",
+                        "district": "Dongdaemun-gu",
+                        "coordinates": { "lat": 37.5838, "lng": 127.0507 }
+                    },
+                    {
+                        "id": 18,
+                        "name": "Eunpyeong",
+                        "address": "서울 은평구",
+                        "district": "Eunpyeong-gu",
+                        "coordinates": { "lat": 37.6176, "lng": 126.9227 }
+                    },
+                    {
+                        "id": 19,
+                        "name": "Seodaemun",
+                        "address": "서울 서대문구",
+                        "district": "Seodaemun-gu",
+                        "coordinates": { "lat": 37.5791, "lng": 126.9368 }
+                    },
+                    {
+                        "id": 20,
+                        "name": "Nowon",
+                        "address": "서울 노원구",
+                        "district": "Nowon-gu",
+                        "coordinates": { "lat": 37.6541, "lng": 127.0568 }
+                    },
+                    {
+                        "id": 21,
+                        "name": "Dobong",
+                        "address": "서울 도봉구",
+                        "district": "Dobong-gu",
+                        "coordinates": { "lat": 37.6658, "lng": 127.0317 }
+                    },
+                    {
+                        "id": 22,
+                        "name": "Gwangjin",
+                        "address": "서울 광진구",
+                        "district": "Gwangjin-gu",
+                        "coordinates": { "lat": 37.5485, "lng": 127.0845 }
+                    },
+                    {
+                        "id": 23,
+                        "name": "Seongbuk",
+                        "address": "서울 성북구",
+                        "district": "Seongbuk-gu",
+                        "coordinates": { "lat": 37.5894, "lng": 127.0167 }
+                    },
+                    {
+                        "id": 24,
+                        "name": "Dongjak",
+                        "address": "서울 동작구",
+                        "district": "Dongjak-gu",
+                        "coordinates": { "lat": 37.4987, "lng": 126.9398 }
+                    },
+                    {
+                        "id": 25,
+                        "name": "Guro",
+                        "address": "서울 구로구",
+                        "district": "Guro-gu",
+                        "coordinates": { "lat": 37.4954, "lng": 126.8872 }
+                    }
+                ],
+                "metadata": {
+                    "search_date": "2025-09-25",
+                    "completeness": "partial",
+                    "data_limitations": [
+                        "No todas las coordenadas GPS están disponibles",
+                        "Lista puede no estar completa",
+                        "Se recomienda verificar con fuentes oficiales"
+                    ],
+                    "recommended_sources": [
+                        "https://www.mcdonalds.co.kr",
+                        "Aplicación móvil McDonald's Korea",
+                        "Google Maps o Naver Map"
+                    ]
+                }
+            }
+        };
+
+        // Initialize the map
+        let map = L.map('map').setView([37.5665, 126.9780], 11);
+
+        // Add OpenStreetMap tiles (completely open source)
+        L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+            attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+            maxZoom: 19
+        }).addTo(map);
+
+        // Create custom McDonald's icon
+        const mcIcon = L.divIcon({
+            className: 'mcdonalds-icon',
+            html: 'M',
+            iconSize: [30, 30],
+            iconAnchor: [15, 15],
+            popupAnchor: [0, -15]
+        });
+
+        // Add markers to the map
+        mcdonaldsData.mcdonalds_seoul_locations.locations.forEach(location => {
+            const marker = L.marker([location.coordinates.lat, location.coordinates.lng], {
+                icon: mcIcon
+            }).addTo(map);
+
+            // Create popup content
+            const popupContent = `
+                <div class="custom-popup">
+                    <div class="popup-title">${location.name}</div>
+                    <div class="popup-address">${location.address}</div>
+                    <div class="popup-district">${location.district}</div>
+                </div>
+            `;
+
+            marker.bindPopup(popupContent);
+        });
+
+        // Update statistics
+        const uniqueDistricts = [...new Set(mcdonaldsData.mcdonalds_seoul_locations.locations.map(loc => loc.district))];
+        document.getElementById('districts-count').textContent = uniqueDistricts.length;
+
+        // Hide loading indicator
+        document.getElementById('loading').style.display = 'none';
+
+        // Add zoom to bounds functionality
+        const group = new L.featureGroup(map._layers);
+        setTimeout(() => {
+            if (Object.keys(map._layers).length > 1) {
+                map.fitBounds(group.getBounds().pad(0.1));
+            }
+        }, 500);
+
+        console.log('McDonald\'s Seoul Map loaded successfully!');
+        console.log(`Total locations: ${mcdonaldsData.mcdonalds_seoul_locations.total_found}`);
+        console.log(`Districts covered: ${uniqueDistricts.length}`);
+    </script>
+</body>
+</html>
